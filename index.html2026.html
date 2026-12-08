@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reclamos Palpalá</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{color-scheme:light;--bg:#eef1f4;--panel:#fff;--text:#17212b;--line:#b9c3cd;--head:#1f3a52;--accent:#f2b705}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111a22;--panel:#1b2732;--text:#e8eef3;--line:#44576a;--head:#0b2236}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.45 system-ui,sans-serif}
+header{background:var(--head);color:#fff;padding:20px 16px;border-bottom:8px solid var(--accent)}
+h1{margin:0;font-size:1.7rem}header p{margin:4px 0 0}
+main{max-width:620px;margin:auto;padding:16px}
+h2{font-size:1.15rem;margin:24px 0 8px}
+#mapa{height:320px;border:2px solid var(--line);border-radius:8px}
+button,input,select,textarea{font:inherit;width:100%;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
+button{font-weight:700;cursor:pointer;margin-top:8px}
+#enviar{background:var(--accent);color:#17212b;border:0;margin-top:24px;padding:16px}
+label{display:block;margin-top:12px}
+#estado,#error{margin:8px 0;font-weight:600}
+:focus-visible{outline:3px solid var(--accent)}
+</style>
+</head>
+<body>
+<header><h1>Reclamos Palpalá</h1><p>Avisá un problema en tu barrio, Palpalá, Jujuy.</p></header>
+<main>
+<h2>1. Marcá el lugar</h2>
+<button id="gps" type="button">📍 Estoy en el lugar, usar mi ubicación</button>
+<p id="estado" role="status">O tocá el mapa sobre el punto exacto.</p>
+<div id="mapa"></div>
+
+<h2>2. ¿Qué pasa?</h2>
+<select id="tipo" aria-label="Tipo de reclamo">
+<option value="">Elegí un tipo de reclamo</option>
+<option>Bacheo</option><option>Calle sin pavimentar</option><option>Obra sin terminar</option>
+<option>Alumbrado público</option><option>Basura o microbasural</option><option>Pérdida de agua</option>
+<option>Cloaca desbordada</option><option>Desagüe o canal tapado</option><option>Árbol o ramas peligrosas</option>
+<option>Semáforo o señalización</option><option>Plaza o espacio verde</option><option>Animales sueltos</option><option>Otro</option>
+</select>
+<label>Calle, barrio o referencia<input id="ref"></label>
+<label>Detalle<textarea id="detalle" rows="3"></textarea></label>
+<label>Tu nombre (opcional)<input id="nombre"></label>
+
+<button id="enviar" type="button">Enviar reclamo por WhatsApp</button>
+<p id="error" role="alert"></p>
+<p>Si tenés una foto, adjuntala en el chat de WhatsApp después de enviar el mensaje.</p>
+</main>
+<script>
+// CAMBIAR: tu número, solo dígitos. Ejemplo para Jujuy: 5493881234567
+const TELEFONO = "5493884560211";
+
+const $ = id => document.getElementById(id);
+// Límites aproximados de la ciudad de Palpalá
+const zona = L.latLngBounds([-24.295, -65.250], [-24.225, -65.170]);
+const mapa = L.map("mapa", {maxBounds: zona, maxBoundsViscosity: 1, minZoom: 13}).setView([-24.2565, -65.2116], 14);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "© OpenStreetMap"}).addTo(mapa);
+let punto = null, marca = null;
+
+function marcar(latlng) {
+  if (!zona.contains(latlng)) {
+    $("estado").textContent = "Ese punto está fuera de Palpalá. Marcá un lugar dentro de la ciudad.";
+    return;
+  }
+  punto = L.latLng(latlng);
+  if (marca) marca.setLatLng(punto);
+  else marca = L.circleMarker(punto, {radius: 11, color: "#17212b", fillColor: "#f2b705", fillOpacity: 1}).addTo(mapa);
+  mapa.setView(punto, 17);
+  $("estado").textContent = "Lugar marcado. Si no es exacto, tocá el mapa para corregirlo.";
+}
+mapa.on("click", e => marcar(e.latlng));
+
+$("gps").onclick = () => {
+  if (!navigator.geolocation) { $("estado").textContent = "Tu celular no permite ubicarte. Tocá el mapa."; return; }
+  $("estado").textContent = "Buscando tu ubicación…";
+  navigator.geolocation.getCurrentPosition(
+    p => marcar([p.coords.latitude, p.coords.longitude]),
+    () => $("estado").textContent = "No pudimos ubicarte. Activá el GPS o tocá el mapa.",
+    {enableHighAccuracy: true, timeout: 15000});
+};
+
+$("enviar").onclick = () => {
+  const tipo = $("tipo").value;
+  if (!punto || !tipo) { $("error").textContent = "Falta marcar el lugar o elegir el tipo de reclamo."; return; }
+  $("error").textContent = "";
+  const texto = [
+    "*RECLAMO PALPALÁ*",
+    "Tipo: " + tipo,
+    "Referencia: " + ($("ref").value || "-"),
+    "Detalle: " + ($("detalle").value || "-"),
+    "Vecino: " + ($("nombre").value || "Anónimo"),
+    "Mapa: https://www.google.com/maps?q=" + punto.lat.toFixed(6) + "," + punto.lng.toFixed(6)
+  ].join("\n");
+  location.href = "https://api.whatsapp.com/send?phone=" + TELEFONO + "&text=" + encodeURIComponent(texto);
+};
+</script>
+</body>
+</html>
